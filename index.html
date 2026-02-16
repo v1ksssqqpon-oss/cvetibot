@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg: #000000;          /* Глубокий черный */
+            --card-bg: #121212;     /* Темно-серый для карточек */
+            --accent: #ff4d6d;      /* Неоновый розовый */
+            --text-main: #ffffff;
+            --text-sec: #888888;
+            --green: #2ecc71;
+            --gold: #f1c40f;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container { padding: 15px; animation: fadeIn 0.6s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        h1 { 
+            font-size: 26px; font-weight: 800; text-align: center; 
+            letter-spacing: 2px; margin-bottom: 25px; 
+            color: var(--accent); text-transform: uppercase; 
+            text-shadow: 0 0 10px rgba(255, 77, 109, 0.3);
+        }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-bottom: 80px; }
+        
+        .card {
+            background: var(--card-bg);
+            border: 1px solid #222;
+            border-radius: 24px;
+            padding: 15px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        /* Бейджики (HIT, NEW) */
+        .badge {
+            position: absolute; top: 10px; right: 10px;
+            font-size: 9px; font-weight: 800; color: #000;
+            padding: 3px 8px; border-radius: 8px;
+            z-index: 10;
+        }
+        .b-hit { background: var(--accent); color: white; box-shadow: 0 0 10px var(--accent); }
+        .b-new { background: var(--green); color: white; }
+        .b-lux { background: var(--gold); }
+
+        /* ТЕ САМЫЕ КРУГЛЫЕ ФОТО С НЕОНОМ */
+        .flower-img-container {
+            width: 90px; height: 90px;
+            margin: 0 auto 15px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid var(--accent);
+            box-shadow: 0 0 20px rgba(255, 77, 109, 0.4); /* Свечение */
+            background: #222;
+        }
+
+        .flower-img-container img {
+            width: 100%; height: 100%;
+            object-fit: cover;
+        }
+
+        .card-title { font-size: 13px; font-weight: 600; margin-bottom: 5px; height: 32px; overflow: hidden; color: #ddd; }
+        .card-price { font-size: 16px; font-weight: 800; color: var(--accent); }
+
+        .add-btn {
+            background: transparent;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            width: 100%; padding: 10px;
+            border-radius: 14px; font-weight: 700;
+            margin-top: 10px; cursor: pointer;
+            transition: 0.2s;
+        }
+        .add-btn:active { background: var(--accent); color: white; }
+
+        /* Форма оформления */
+        #form-page { display: none; padding: 25px; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; font-size: 11px; text-transform: uppercase; color: var(--text-sec); margin-bottom: 8px; letter-spacing: 1px; }
+        
+        input {
+            width: 100%; padding: 16px;
+            background: #0a0a0a; border: 1px solid #333;
+            border-radius: 16px; color: white; font-size: 16px;
+            box-sizing: border-box; outline: none;
+        }
+        input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(255, 77, 109, 0.2); }
+
+    </style>
+</head>
+<body>
+
+<div id="main-page" class="container">
+    <h1>Flower Boutique</h1>
+    <div class="grid" id="catalog"></div>
+</div>
+
+<div id="form-page" class="container">
+    <h1>Оформление</h1>
+    <div class="input-group">
+        <label>Ваше Имя</label>
+        <input type="text" id="name" placeholder="Введите имя">
+    </div>
+    <div class="input-group">
+        <label>Телефон</label>
+        <input type="tel" id="phone" placeholder="+7 (900) 000-00-00">
+    </div>
+    <div class="input-group">
+        <label>Адрес доставки</label>
+        <input type="text" id="address" placeholder="Улица, дом, квартира">
+    </div>
+    <div class="input-group">
+        <label>Комментарий</label>
+        <input type="text" id="comment" placeholder="Открытка, время и т.д.">
+    </div>
+</div>
+
+<script>
+    let tg = window.Telegram.WebApp;
+    tg.expand();
+    tg.MainButton.setParams({ color: '#ff4d6d', text_color: '#ffffff' });
+
+    let cart = [];
+    
+    // 8 ТОВАРОВ С РЕАЛЬНЫМИ ФОТО
+    const products = [
+        {id: 1, name: "Пионы Сара Бернар", price: 5800, badge: "HIT", class: "b-hit", img: "https://images.unsplash.com/photo-1561181286-d3fea73e618b?w=300&h=300&fit=crop"},
+        {id: 2, name: "101 Роза (WOW)", price: 18500, badge: "LUX", class: "b-lux", img: "https://images.unsplash.com/photo-1533616688419-b7a585564566?w=300&h=300&fit=crop"},
+        {id: 3, name: "Красные Розы (25)", price: 4500, badge: "", class: "", img: "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?w=300&h=300&fit=crop"},
+        {id: 4, name: "Авторский Микс", price: 3900, badge: "NEW", class: "b-new", img: "https://images.unsplash.com/photo-1567606117518-40c346ad4460?w=300&h=300&fit=crop"},
+        {id: 5, name: "Тюльпаны в коробке", price: 2900, badge: "", class: "", img: "https://images.unsplash.com/photo-1520323232431-11142493055e?w=300&h=300&fit=crop"},
+        {id: 6, name: "Гортензии (Blue)", price: 3200, badge: "NEW", class: "b-new", img: "https://images.unsplash.com/photo-1507290439931-a861b5a38200?w=300&h=300&fit=crop"},
+        {id: 7, name: "Ромашки Гигант", price: 2500, badge: "", class: "", img: "https://images.unsplash.com/photo-1606041011872-596597976b25?w=300&h=300&fit=crop"},
+        {id: 8, name: "Сухоцветы Лаванда", price: 3500, badge: "", class: "", img: "https://images.unsplash.com/photo-1596238640356-9e902b4cc460?w=300&h=300&fit=crop"}
+    ];
+
+    const catalog = document.getElementById('catalog');
+    products.forEach(p => {
+        let badgeHtml = p.badge ? `<div class="badge ${p.class}">${p.badge}</div>` : '';
+        catalog.innerHTML += `
+            <div class="card">
+                ${badgeHtml}
+                <div class="flower-img-container">
+                    <img src="${p.img}" alt="${p.name}">
+                </div>
+                <div class="card-title">${p.name}</div>
+                <div class="card-price">${p.price}₽</div>
+                <button class="add-btn" onclick="add(${p.id})">В КОРЗИНУ</button>
+            </div>`;
+    });
+
+    function add(id) {
+        const p = products.find(x => x.id === id);
+        cart.push(p);
+        updateBtn();
+        tg.HapticFeedback.impactOccurred('medium');
+    }
+
+    function updateBtn() {
+        const total = cart.reduce((sum, x) => sum + x.price, 0);
+        tg.MainButton.setText(`ОФОРМИТЬ: ${total}₽`);
+        tg.MainButton.show();
+    }
+
+    tg.MainButton.onClick(() => {
+        if (document.getElementById('main-page').style.display !== 'none') {
+            document.getElementById('main-page').style.display = 'none';
+            document.getElementById('form-page').style.display = 'block';
+            tg.MainButton.setText('ПОДТВЕРДИТЬ ЗАКАЗ');
+            tg.BackButton.show();
+        } else {
+            sendOrder();
+        }
+    });
+
+    tg.BackButton.onClick(() => {
+        document.getElementById('main-page').style.display = 'block';
+        document.getElementById('form-page').style.display = 'none';
+        tg.BackButton.hide();
+        updateBtn();
+    });
+
+    function sendOrder() {
+        const name = document.getElementById('name').value;
+        const phone = document.getElementById('phone').value;
+        const addr = document.getElementById('address').value;
+        const comment = document.getElementById('comment').value;
+
+        if (!name || !phone || !addr) {
+            tg.showAlert("Заполните Имя, Телефон и Адрес!");
+            return;
+        }
+
+        const total = cart.reduce((sum, x) => sum + x.price, 0);
+        const items = cart.map(x => x.name).join(", ");
+
+        tg.sendData(JSON.stringify({items, total, name, phone, address: addr, comment}));
+        tg.close();
+    }
+</script>
+</body>
+</html>
